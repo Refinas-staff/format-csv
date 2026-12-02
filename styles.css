@@ -395,3 +395,15 @@ select,
     height: 70vh;
   }
 }
+
+/* 勤怠照合へのショートカット（既存の整形パターンには影響しません） */
+.pattern-card.attendance-shortcut {
+  display: block;
+  margin-top: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+.pattern-card.attendance-shortcut:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
