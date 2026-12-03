@@ -6,9 +6,14 @@
   const HEADERS = ['日付','曜日','社員ID','氏名（打刻基準）','予定開始','予定終了','予定店舗','予定休憩',
     '出勤打刻','退勤打刻','打刻店舗','打刻間経過時間','退勤差分（分）','判定','備考'];
   const safe = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  function saved(key) { try { return JSON.parse(localStorage.getItem('attendance_v1_' + key)) || {}; } catch { return {}; } }
-  function persist(key, data) { try { localStorage.setItem('attendance_v1_' + key, JSON.stringify(data)); } catch { /* ローカルファイル等で保存不可なら画面内のみ保持 */ } }
-  state.personMap = saved('person_display_v2'); state.storeMap = saved('store');
+  // 旧版で保存された勤怠対応表だけを削除する。読み込み・保存は行わない。
+  try {
+    for (const key of ['attendance_v1_person', 'attendance_v1_person_display_v2', 'attendance_v1_store']) {
+      window.localStorage.removeItem(key);
+    }
+  } catch { /* ストレージへのアクセスが禁止されている場合も処理を続ける */ }
+  // 戻る・進む操作でページが復元されても、前回の入力を引き継がない。
+  window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
   async function readCsvFile(file) {
     const bytes = await file.arrayBuffer();
     let value;
@@ -40,9 +45,8 @@
     $('analyzeBtn').disabled = false;
     if (state.parsed.errors.length) showMessage(`${summary}。ただし不正データ ${state.parsed.errors.length}件があります（先頭：${state.parsed.errors[0]}）。`, 'error');
   }
-  async function onUpload(type, input) {
+  async function onUpload(type, f) {
     const version = ++uploadVersions[type];
-    const f = input.files?.[0];
     state.files[type] = null;
     invalidateResults();
     $(uploadFields[type]).textContent = f ? f.name : '未選択';
@@ -77,7 +81,7 @@
       const cellStatus = tr.children[2];
       const updateStatus = () => {cellStatus.textContent = select.value ? '照合済' : '要設定';cellStatus.className = select.value ? 'status-ok' : 'status-missing';};
       updateStatus();
-      select.addEventListener('change', () => {state.personMap[p.key] = select.value; persist('person_display_v2', state.personMap); updateStatus();});
+      select.addEventListener('change', () => {state.personMap[p.key] = select.value; updateStatus();});
       tr.children[1].appendChild(select);
       ppl.appendChild(tr);
     }
@@ -95,7 +99,7 @@
       const badge = tr.children[2];
       const refresh = () => {badge.textContent = select.value ? '照合済' : '要設定';badge.className=select.value ? 'status-ok' : 'status-missing';};
       refresh();
-      select.addEventListener('change', () => {state.storeMap[group] = select.value; persist('store', state.storeMap); refresh();});
+      select.addEventListener('change', () => {state.storeMap[group] = select.value; refresh();});
       tr.children[1].appendChild(select); tbody.appendChild(tr);
     }
   }
@@ -201,9 +205,55 @@
     link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),3000);
   }
-  $('shiftFile').addEventListener('change',e=>onUpload('shift',e.target));
-  $('shiftFile2').addEventListener('change',e=>onUpload('shift2',e.target));
-  $('punchFile').addEventListener('change',e=>onUpload('punch',e.target));
+  // ファイル選択とドロップは同じ読み込み処理を通す。
+  const isFileDrag = event => Array.from(event.dataTransfer?.types || []).includes('Files');
+  // ファイルを欄外に落としてもブラウザがファイルを開かないようにする。
+  for (const eventName of ['dragover', 'drop']) {
+    document.addEventListener(eventName, event => {
+      if (isFileDrag(event)) event.preventDefault();
+    });
+  }
+  for (const [type, inputId] of Object.entries({shift:'shiftFile',shift2:'shiftFile2',punch:'punchFile'})) {
+    const input = $(inputId), card = input.closest('.upload-card');
+    let dragDepth = 0;
+    const clearDrag = () => {dragDepth = 0; card.classList.remove('drag-active');};
+    const load = file => {
+      if (!file) return;
+      input.value = ''; // 同じファイルを再選択できるようにする。
+      if (!/\.(csv|tsv|txt)$/i.test(file.name)) {
+        showMessage(`${uploadLabels[type]}：CSV / TSV / TXT形式のファイルを指定してください。`, 'error');
+        return;
+      }
+      onUpload(type, file);
+    };
+    input.addEventListener('change', () => load(input.files?.[0]));
+    card.addEventListener('dragenter', event => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault(); dragDepth++; card.classList.add('drag-active');
+    });
+    card.addEventListener('dragover', event => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault(); event.dataTransfer.dropEffect = 'copy';
+      card.classList.add('drag-active');
+    });
+    card.addEventListener('dragleave', event => {
+      if (!isFileDrag(event)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) clearDrag();
+    });
+    card.addEventListener('drop', event => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault(); clearDrag();
+      const files = Array.from(event.dataTransfer.files || []);
+      if (files.length !== 1) {
+        showMessage(`${uploadLabels[type]}：各欄にファイルを1つずつドロップしてください。`, 'error');
+        return;
+      }
+      load(files[0]);
+    });
+    document.addEventListener('drop', clearDrag);
+    document.addEventListener('dragend', clearDrag);
+  }
   $('analyzeBtn').addEventListener('click',analyze);
   $('rematchBtn').addEventListener('click',analyze);
   $('peopleTab').addEventListener('click',()=>tab('people'));
@@ -225,6 +275,15 @@
       link.href=url;link.download='勤怠照合_社員別.xlsx';document.body.append(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),3000);
     } catch(err) {showMessage(err.message || String(err),'error');}
+  });
+  $('exportOvertimeBtn').addEventListener('click',()=>{
+    if (!state.result) return;
+    try {
+      const content=window.AttendanceEmployeeXlsx.createOvertime(state.result.results);
+      const blob=new Blob([content],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='勤怠照合_店舗別残業.xlsx';document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),3000);
+    } catch(err) {window.alert('店舗別残業Excelの出力に失敗しました：'+(err.message || String(err)));}
   });
   $('exportFilteredBtn').addEventListener('click',()=>{
     if (!state.result) return;

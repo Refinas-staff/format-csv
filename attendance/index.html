@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>シフト×打刻 勤怠照合 | CSV整形ツール</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261203-drop">
 </head>
 <body>
   <header class="topbar">
@@ -21,13 +21,13 @@
       <span class="hero-icon" aria-hidden="true">↗</span>
     </div>
     <section class="section" aria-labelledby="uploadHeading">
-      <div class="section-title"><span class="step">01</span><div><h2 id="uploadHeading">データを読み込む</h2><p>2つのエリアのシフトと打刻をCSV形式で保存して選択してください（UTF-8 / Shift-JIS対応）。</p></div></div>
+      <div class="section-title"><span class="step">01</span><div><h2 id="uploadHeading">データを読み込む</h2><p>2つのエリアのシフトと打刻をCSV形式で保存し、各欄にドラッグ＆ドロップしてください（UTF-8 / Shift-JIS対応）。</p></div></div>
       <div class="upload-grid">
-        <label class="upload-card" for="shiftFile"><span class="upload-eyebrow">SHIFT DATA 01</span><strong>シフトCSV ①</strong><span class="upload-description">1つ目のエリアのシフト</span><span class="file-choose"><span class="button-outline">ファイルを選択</span><span id="shiftFileName" class="file-name">未選択</span></span><input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" id="shiftFile"></label>
-        <label class="upload-card" for="shiftFile2"><span class="upload-eyebrow">SHIFT DATA 02</span><strong>シフトCSV ②</strong><span class="upload-description">2つ目のエリアのシフト</span><span class="file-choose"><span class="button-outline">ファイルを選択</span><span id="shiftFile2Name" class="file-name">未選択</span></span><input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" id="shiftFile2"></label>
-        <label class="upload-card" for="punchFile"><span class="upload-eyebrow">CLOCK DATA</span><strong>打刻CSV</strong><span class="upload-description">打刻日時・社員ID・氏名・種別・拠点名</span><span class="file-choose"><span class="button-outline">ファイルを選択</span><span id="punchFileName" class="file-name">未選択</span></span><input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" id="punchFile"></label>
+        <label class="upload-card" for="shiftFile"><span class="upload-eyebrow">SHIFT DATA 01</span><strong>シフトCSV ①</strong><span class="upload-description">1つ目のエリアのシフト</span><span class="drop-hint"><span aria-hidden="true">↓</span> ここにファイルをドロップ</span><span class="file-choose"><span class="button-outline">ファイルを選択</span><span id="shiftFileName" class="file-name">未選択</span></span><input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" id="shiftFile"></label>
+        <label class="upload-card" for="shiftFile2"><span class="upload-eyebrow">SHIFT DATA 02</span><strong>シフトCSV ②</strong><span class="upload-description">2つ目のエリアのシフト</span><span class="drop-hint"><span aria-hidden="true">↓</span> ここにファイルをドロップ</span><span class="file-choose"><span class="button-outline">ファイルを選択</span><span id="shiftFile2Name" class="file-name">未選択</span></span><input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" id="shiftFile2"></label>
+        <label class="upload-card" for="punchFile"><span class="upload-eyebrow">CLOCK DATA</span><strong>打刻CSV</strong><span class="upload-description">打刻日時・社員ID・氏名・種別・拠点名</span><span class="drop-hint"><span aria-hidden="true">↓</span> ここにファイルをドロップ</span><span class="file-choose"><span class="button-outline">ファイルを選択</span><span id="punchFileName" class="file-name">未選択</span></span><input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" id="punchFile"></label>
       </div>
-      <p id="loadMessage" class="message" role="status" aria-live="polite">シフトCSV 2つと打刻CSV 1つを選択してください。</p>
+      <p id="loadMessage" class="message" role="status" aria-live="polite">シフトCSV 2つと打刻CSV 1つをドロップ、または選択してください。</p>
     </section>
     <section class="section" aria-labelledby="settingsHeading">
       <div class="section-title"><span class="step">02</span><div><h2 id="settingsHeading">判定条件</h2><p>予定終了と最後の退勤打刻の差で判定します。</p></div></div>
@@ -43,7 +43,7 @@
       <div class="tabs" role="tablist" aria-label="対応表の切り替え"><button id="peopleTab" class="tab active" type="button" aria-selected="true">社員対応 <span id="peopleBadge"></span></button><button id="storesTab" class="tab" type="button" aria-selected="false">店舗対応 <span id="storesBadge"></span></button></div>
       <div id="peoplePanel" class="mapping-panel"><div class="panel-tip">シフトの表示名と打刻の氏名を照合します。空白・全角半角を整えた氏名が一意に一致すれば自動設定します。</div><div class="table-wrap"><table class="map-table"><thead><tr><th>シフト側の表示名</th><th>打刻側の社員ID・氏名</th><th>状況</th></tr></thead><tbody id="peopleMapBody"></tbody></table></div></div>
       <div id="storesPanel" class="mapping-panel hidden"><div class="panel-tip">「シフトのグループ名」を「打刻の拠点名」に対応付けてください。完全一致は自動設定されます。</div><div class="table-wrap"><table class="map-table"><thead><tr><th>シフトのグループ名</th><th>打刻の拠点名</th><th>状況</th></tr></thead><tbody id="storesMapBody"></tbody></table></div></div>
-      <div class="mapping-footer"><span>変更後は「照合を実行」を押してください。対応表はこのブラウザに保存されます。</span><button class="btn-secondary" type="button" id="rematchBtn">対応表で再照合 →</button></div>
+      <div class="mapping-footer"><span>変更後は「照合を実行」を押してください。対応表はこの画面を開いている間だけ保持し、ブラウザには保存しません。再読み込みすると設定がリセットされます。</span><button class="btn-secondary" type="button" id="rematchBtn">対応表で再照合 →</button></div>
     </section>
     <section id="resultsSection" class="section hidden" aria-labelledby="resultsHeading">
       <div class="section-title results-title"><span class="step">04</span><div><h2 id="resultsHeading">照合結果</h2><p id="resultSummaryText">社員別に確認できます。</p></div></div>
@@ -61,14 +61,15 @@
         <label class="field search-field"><span>キーワード検索</span><input id="queryInput" type="search" placeholder="氏名、店舗、社員IDなど"></label>
         <div class="toolbar-actions"><button id="exportAllBtn" class="btn-secondary" type="button">全件CSV</button><button id="exportEmployeeBtn" class="btn-secondary" type="button">社員別Excel</button><button id="exportFilteredBtn" class="btn-primary" type="button">表示中をCSV出力 ↓</button></div>
       </div>
+      <div class="mapping-footer"><span>店舗別残業Excelは集計期間内の全社員から、設定基準以上の残業（予定超過）だけを最終退勤店舗別に出力します。</span><button id="exportOvertimeBtn" class="btn-secondary" type="button">店舗別残業Excel</button></div>
       <div class="results-table table-wrap"><table><thead><tr><th>日付</th><th>社員</th><th>シフト予定</th><th>打刻実績</th><th>予定 / 打刻店舗</th><th>退勤差分</th><th>判定・備考</th></tr></thead><tbody id="resultRows"></tbody></table></div>
       <div id="tablePager" class="table-bottom"></div>
       <div id="unresolvedArea" class="unresolved hidden"><div class="unresolved-head"><div><h3>未照合のシフト <span id="unresolvedCount"></span></h3><p>社員IDが確定できないため、欠勤として扱わず別に表示しています。</p></div><button id="exportUnresolvedBtn" class="btn-secondary" type="button">未照合CSVを出力</button></div><div class="table-wrap"><table><thead><tr><th>日付</th><th>シフト側の表示名</th><th>グループ名</th><th>予定時刻</th></tr></thead><tbody id="unresolvedRows"></tbody></table></div></div>
     </section>
     <footer>勤怠照合システム / ブラウザ版　・　早退、残業（予定超過）、欠勤、シフト外出勤は確認候補です。確定には実態や申請情報の確認が必要です。</footer>
   </main>
-  <script src="engine.js"></script>
-  <script src="employee-xlsx.js"></script>
-  <script src="app.js"></script>
+  <script src="engine.js?v=20261203-overtime"></script>
+  <script src="employee-xlsx.js?v=20261203-overtime"></script>
+  <script src="app.js?v=20261203-drop"></script>
 </body>
 </html>

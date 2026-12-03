@@ -20,3 +20,11 @@
   .topbar-content {flex-wrap:wrap;}
   .return-to-csv {order:3; width:100%; margin-top:4px;}
 }
+
+/* CSV ドラッグ＆ドロップ */
+.upload-card { position: relative; }
+.upload-card:focus-within { outline: 2px solid #65903c; outline-offset: 3px; }
+.upload-card.drag-active { border-color: #65903c; background: #eef9df; box-shadow: inset 0 0 0 1px #65903c; }
+.drop-hint { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; padding: 18px 8px; background: var(--wash); border-radius: 6px; color: var(--muted); font-size: 12px; text-align: center; }
+.drop-hint > span { font-size: 18px; line-height: 1; color: #518326; }
+.drag-active .drop-hint { background: #e0f2c5; color: #365a19; }
