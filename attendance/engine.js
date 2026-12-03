@@ -185,7 +185,7 @@
     const punchByKey = new Map();
     function ensure(id, day) {
       const k = `${id}||${day}`;
-      if (!punchByKey.has(k)) punchByKey.set(k, {ins: [], outs: [], pairs: [], stores: new Set(), ignored: 0});
+      if (!punchByKey.has(k)) punchByKey.set(k, {ins: [], outs: [], pairs: [], stores: new Set(), checkoutStores: new Map(), ignored: 0});
       return punchByKey.get(k);
     }
     const pending = new Map();
@@ -202,6 +202,9 @@
         const day = valid ? open.day : dayLabel(p.at);
         const e = ensure(p.id, day);
         e.outs.push(p.at); if (p.store) e.stores.add(p.store);
+        // 残業一覧の店舗は、その日の最終退勤打刻の拠点を使用する。
+        if (!e.checkoutStores.has(p.at)) e.checkoutStores.set(p.at, new Set());
+        e.checkoutStores.get(p.at).add(p.store);
         if (valid) { e.pairs.push({start: open.at, end:p.at, minutes:diff}); pending.delete(p.id); }
       }
     }
@@ -243,13 +246,15 @@
         if (!mapped) remarks.push('店舗対応未設定：' + g);
         else if (stores.length && !stores.some(x => norm(x) === norm(mapped))) remarks.push('予定店舗と打刻店舗が異なります：' + g);
       }
+      const finalCheckoutStores = outs.length ? [...(punch.checkoutStores.get(outs[outs.length - 1]) || [])] : [];
+      const checkoutStore = finalCheckoutStores.length === 1 ? finalCheckoutStores[0] : '';
       const elapsedMinutes = punch ? Math.round(punch.pairs.reduce((n,p)=>n+p.minutes,0)) : null;
       results.push({date, weekday: weekday(date), id, name: data.clockNames.get(id) || '',
         planStart: startAt == null ? shifts.length ? minutesToClock(shifts[0].startMin) : '' : timeLabel(startAt),
         planEnd: endAt == null ? shifts.length ? minutesToClock(shifts[shifts.length - 1].endMin) : '' : (dayLabel(endAt) !== date ? '翌' : '') + timeLabel(endAt),
         plannedStores: groups.join(' / '), breaks: [...new Set(shifts.map(s => s.rest).filter(Boolean))].join(' / '),
         clockIn: ins.length ? timeLabel(ins[0]) : '', clockOut: outs.length ? (dayLabel(outs[outs.length - 1]) !== date ? '翌' : '') + timeLabel(outs[outs.length - 1]) : '',
-        workedStores: stores.join(' / '), elapsedMinutes: elapsedMinutes != null && punch.pairs.length ? elapsedMinutes : null,
+        workedStores: stores.join(' / '), checkoutStore, elapsedMinutes: elapsedMinutes != null && punch.pairs.length ? elapsedMinutes : null,
         diffMinutes, status, notes: [...new Set(remarks)].join('、')});
     }
     results.sort((a,b)=>a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'ja') || a.id.localeCompare(b.id));
